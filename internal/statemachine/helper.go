@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/snapcore/snapd/gadget"
 	"github.com/snapcore/snapd/gadget/quantity"
+	"github.com/snapcore/snapd/image"
 	"github.com/snapcore/snapd/seed"
 	"github.com/snapcore/snapd/timings"
 
@@ -530,6 +532,87 @@ func parseSnapsAndChannels(snaps []string) (snapNames []string, snapChannels map
 		}
 	}
 	return snapNames, snapChannels, nil
+}
+
+// ubuntuVersionRe matches Ubuntu release versions such as "24.04"
+var ubuntuVersionRe = regexp.MustCompile(`^[0-9]{2}\.[0-9]{2}$`)
+
+// coreSnapRe matches the names of the self-contained "core" snaps (core,
+// core20, core24, ...), which are not published on per-Ubuntu-release
+// channels
+var coreSnapRe = regexp.MustCompile(`^core[0-9]*$`)
+
+// ubuntuVersion shells out to `ubuntu-distro-info` to resolve a series
+// codename (e.g. "noble") to its release version (e.g. "24.04"). Release
+// versions are returned unchanged.
+func ubuntuVersion(series string) (string, error) {
+	if ubuntuVersionRe.MatchString(series) {
+		return series, nil
+	}
+	// #nosec G204 -- series comes from the image definition, which is
+	// expected to name a known Ubuntu series
+	cmd := execCommand("ubuntu-distro-info", "--series="+series, "--release")
+	var out, stderr bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &stderr
+
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("ubuntu-distro-info failed for series %q: %w (stderr: %s)",
+			series, err, strings.TrimSpace(stderr.String()))
+	}
+	return strings.TrimSuffix(strings.TrimSpace(out.String()), " LTS"), nil
+}
+
+// defaultSnapChannel returns the channel to use for snaps germinated from
+// the Ubuntu seeds when no channel was explicitly requested: the stable
+// risk level on the branch for the Ubuntu version being built, e.g.
+// "stable/ubuntu-24.04". This matches the channel livecd-rootfs defaults
+// seeded snaps to.
+func defaultSnapChannel(series string) (string, error) {
+	version, err := ubuntuVersion(series)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("stable/ubuntu-%s", version), nil
+}
+
+// applyDefaultSnapChannel pins the snaps germinated from the seed files
+// (seedSnaps) that have no channel yet to the default channel for the
+// Ubuntu version being built (see defaultSnapChannel), instead of letting
+// them fall back to snapd's plain "latest/stable" default. It must be
+// called once imageOpts.Snaps and imageOpts.SnapChannels have been parsed
+// from the seed files, but before snaps from any other source (the model
+// assertion, the extra-snaps customization, or implicitly added base snaps)
+// are considered: those keep their existing defaults. Snaps that already
+// carry an explicit channel, and the self-contained snaps (coreXX, snapd,
+// bare), are left untouched.
+func applyDefaultSnapChannel(imageOpts *image.Options, seedSnaps []string, series string) error {
+	// without a series there is no Ubuntu version to derive a channel from
+	if series == "" {
+		return nil
+	}
+
+	defaultChannel, err := defaultSnapChannel(series)
+	if err != nil {
+		return err
+	}
+
+	if imageOpts.SnapChannels == nil {
+		imageOpts.SnapChannels = make(map[string]string)
+	}
+	for _, name := range seedSnaps {
+		// self-contained snaps are not published on per-Ubuntu-release channels
+		if name == "bare" || name == "snapd" || coreSnapRe.MatchString(name) {
+			continue
+		}
+		// a channel was explicitly requested for this snap, don't override it
+		if imageOpts.SnapChannels[name] != "" {
+			continue
+		}
+		imageOpts.SnapChannels[name] = defaultChannel
+	}
+
+	return nil
 }
 
 // generateGerminateCmd creates the appropriate germinate command for the

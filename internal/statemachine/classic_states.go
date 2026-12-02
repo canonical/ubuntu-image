@@ -835,6 +835,21 @@ func (stateMachine *StateMachine) prepareClassicImage() error {
 		imageOpts.Channel = stateMachine.commonFlags.Channel
 	}
 
+	// Match the behaviour of livecd-rootfs for snaps germinated from the
+	// Ubuntu seeds: when no default channel was requested, default them
+	// to the stable risk level of the branch for the Ubuntu version being
+	// built (e.g. stable/ubuntu-24.04) instead of letting them fall back
+	// to snapd's plain "latest/stable" default. Snaps from any other source
+	// (the model assertion, the extra-snaps customization, or implicitly
+	// added bases) keep their existing defaults.
+	if stateMachine.commonFlags.Channel == "" {
+		err = applyDefaultSnapChannel(imageOpts,
+			classicStateMachine.Snaps, classicStateMachine.ImageDef.Series)
+		if err != nil {
+			return err
+		}
+	}
+
 	// plug/slot sanitization needed by provider handling
 	snap.SanitizePlugsSlots = builtin.SanitizePlugsSlots
 

@@ -16,6 +16,7 @@ import (
 	"github.com/snapcore/snapd/asserts"
 	"github.com/snapcore/snapd/gadget"
 	"github.com/snapcore/snapd/gadget/quantity"
+	"github.com/snapcore/snapd/image"
 	"github.com/snapcore/snapd/osutil/mkfs"
 	"github.com/snapcore/snapd/seed"
 	"github.com/snapcore/snapd/snap"
@@ -1166,4 +1167,133 @@ func TestStateMachine_setMk2fsConf(t *testing.T) {
 			asserter.AssertEqual(tt.want, got)
 		})
 	}
+}
+
+// fakeUbuntuDistroInfo returns an execCommand implementation standing in for
+// ubuntu-distro-info, either echoing the given release output or failing.
+func fakeUbuntuDistroInfo(output string, fail bool) func(string, ...string) *exec.Cmd {
+	return func(_ string, _ ...string) *exec.Cmd {
+		if fail {
+			return exec.Command("false")
+		}
+		return exec.Command("echo", output) //nolint:gosec,G204
+	}
+}
+
+// TestDefaultSnapChannel tests that the default snap channel is correctly
+// computed from either a release version or a series codename resolved
+// through ubuntu-distro-info.
+func TestDefaultSnapChannel(t *testing.T) {
+	testCases := []struct {
+		name        string
+		series      string
+		distroInfo  string
+		expected    string
+		expectedErr string
+	}{
+		{
+			name:     "series already numeric",
+			series:   "24.04",
+			expected: "stable/ubuntu-24.04",
+		},
+		{
+			name:       "LTS series codename",
+			series:     "noble",
+			distroInfo: "24.04 LTS",
+			expected:   "stable/ubuntu-24.04",
+		},
+		{
+			name:       "non-LTS series codename",
+			series:     "plucky",
+			distroInfo: "25.04",
+			expected:   "stable/ubuntu-25.04",
+		},
+		{
+			name:        "unknown series codename",
+			series:      "not-a-series",
+			expectedErr: `ubuntu-distro-info failed for series "not-a-series"`,
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			asserter := helper.Asserter{T: t}
+
+			// mock the ubuntu-distro-info callout in ubuntuVersion
+			execCommand = fakeUbuntuDistroInfo(tc.distroInfo, tc.expectedErr != "")
+			t.Cleanup(func() { execCommand = exec.Command })
+
+			got, err := defaultSnapChannel(tc.series)
+			if tc.expectedErr == "" {
+				asserter.AssertErrNil(err, true)
+				asserter.AssertEqual(tc.expected, got)
+			} else {
+				asserter.AssertErrContains(err, tc.expectedErr)
+			}
+		})
+	}
+}
+
+// TestApplyDefaultSnapChannel tests that applyDefaultSnapChannel pins the
+// seed snaps that have no channel yet to stable/ubuntu-<version>, while
+// leaving snaps with an explicit channel, the self-contained snaps (coreXX,
+// snapd, bare), and the list of snaps itself untouched.
+func TestApplyDefaultSnapChannel(t *testing.T) {
+	// mock the ubuntu-distro-info callout in ubuntuVersion
+	execCommand = fakeUbuntuDistroInfo("24.04 LTS", false)
+	t.Cleanup(func() { execCommand = exec.Command })
+
+	t.Run("pins channelless seed snaps only", func(t *testing.T) {
+		asserter := helper.Asserter{T: t}
+
+		imageOpts := &image.Options{
+			// the snaps germinated from the seed files; "lxd" carries an
+			// explicit channel from the seed syntax
+			Snaps:        []string{"hello", "lxd", "core24", "snapd", "bare"},
+			SnapChannels: map[string]string{"lxd": "5.21/stable"},
+		}
+		seedSnaps := []string{"hello", "lxd", "core24", "snapd", "bare"}
+
+		err := applyDefaultSnapChannel(imageOpts, seedSnaps, "noble")
+		asserter.AssertErrNil(err, true)
+
+		asserter.AssertEqual("stable/ubuntu-24.04", imageOpts.SnapChannels["hello"])
+		asserter.AssertEqual("5.21/stable", imageOpts.SnapChannels["lxd"])
+
+		// self-contained snaps must not get a channel
+		for _, name := range []string{"core24", "snapd", "bare"} {
+			if _, ok := imageOpts.SnapChannels[name]; ok {
+				t.Errorf("expected no channel to be set for self-contained snap %s, got %q",
+					name, imageOpts.SnapChannels[name])
+			}
+		}
+
+		// no snaps must have been added or removed
+		asserter.AssertEqual(len(seedSnaps), len(imageOpts.Snaps))
+	})
+
+	t.Run("creates the channel map if needed", func(t *testing.T) {
+		asserter := helper.Asserter{T: t}
+
+		imageOpts := &image.Options{
+			Snaps: []string{"hello"},
+		}
+		err := applyDefaultSnapChannel(imageOpts, []string{"hello"}, "24.04")
+		asserter.AssertErrNil(err, true)
+		asserter.AssertEqual("stable/ubuntu-24.04", imageOpts.SnapChannels["hello"])
+	})
+
+	t.Run("does nothing without a series", func(t *testing.T) {
+		asserter := helper.Asserter{T: t}
+
+		imageOpts := &image.Options{
+			Snaps:        []string{"hello"},
+			SnapChannels: map[string]string{},
+		}
+		err := applyDefaultSnapChannel(imageOpts, []string{"hello"}, "")
+		asserter.AssertErrNil(err, true)
+		if len(imageOpts.SnapChannels) != 0 {
+			t.Errorf("expected no channel to be set without a series, got %v",
+				imageOpts.SnapChannels)
+		}
+	})
 }
