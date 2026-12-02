@@ -577,16 +577,17 @@ func defaultSnapChannel(series string) (string, error) {
 }
 
 // applyDefaultSnapChannel pins the snaps germinated from the seed files
-// (seedSnaps) that have no channel yet to the default channel for the
-// Ubuntu version being built (see defaultSnapChannel), instead of letting
-// them fall back to snapd's plain "latest/stable" default. It must be
-// called once imageOpts.Snaps and imageOpts.SnapChannels have been parsed
-// from the seed files, but before snaps from any other source (the model
-// assertion, the extra-snaps customization, or implicitly added base snaps)
-// are considered: those keep their existing defaults. Snaps that already
-// carry an explicit channel, and the self-contained snaps (coreXX, snapd,
-// bare), are left untouched.
-func applyDefaultSnapChannel(imageOpts *image.Options, seedSnaps []string, series string) error {
+// that have no channel yet to the default channel for the Ubuntu version
+// being built (see defaultSnapChannel), instead of letting them fall back
+// to snapd's plain "latest/stable" default. It must be called immediately
+// after imageOpts.Snaps and imageOpts.SnapChannels have been parsed from
+// the seed entries (with any "name=channel" entries split into the name
+// list and the channel map), and before snaps from any other source (the
+// model assertion, the extra-snaps customization, or implicitly added
+// base snaps) are added to imageOpts.Snaps: those keep their existing
+// defaults. Snaps that already carry an explicit channel, and the
+// self-contained snaps (coreXX, snapd, bare), are left untouched.
+func applyDefaultSnapChannel(imageOpts *image.Options, series string) error {
 	// without a series there is no Ubuntu version to derive a channel from
 	if series == "" {
 		return nil
@@ -600,7 +601,7 @@ func applyDefaultSnapChannel(imageOpts *image.Options, seedSnaps []string, serie
 	if imageOpts.SnapChannels == nil {
 		imageOpts.SnapChannels = make(map[string]string)
 	}
-	for _, name := range seedSnaps {
+	for _, name := range imageOpts.Snaps {
 		// self-contained snaps are not published on per-Ubuntu-release channels
 		if name == "bare" || name == "snapd" || coreSnapRe.MatchString(name) {
 			continue

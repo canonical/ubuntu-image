@@ -839,12 +839,14 @@ func (stateMachine *StateMachine) prepareClassicImage() error {
 	// Ubuntu seeds: when no default channel was requested, default them
 	// to the stable risk level of the branch for the Ubuntu version being
 	// built (e.g. stable/ubuntu-24.04) instead of letting them fall back
-	// to snapd's plain "latest/stable" default. Snaps from any other source
-	// (the model assertion, the extra-snaps customization, or implicitly
-	// added bases) keep their existing defaults.
+	// to snapd's plain "latest/stable" default.
+	//
+	// At this point imageOpts.Snaps holds nothing but the names parsed
+	// from the seed entries; the preseeded snaps of a rootfs tarball,
+	// implicitly added bases, the extra-snaps customization and the model
+	// assertion are all considered below and keep their defaults.
 	if stateMachine.commonFlags.Channel == "" {
-		err = applyDefaultSnapChannel(imageOpts,
-			classicStateMachine.Snaps, classicStateMachine.ImageDef.Series)
+		err = applyDefaultSnapChannel(imageOpts, classicStateMachine.ImageDef.Series)
 		if err != nil {
 			return err
 		}

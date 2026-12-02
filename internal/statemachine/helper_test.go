@@ -1245,15 +1245,14 @@ func TestApplyDefaultSnapChannel(t *testing.T) {
 	t.Run("pins channelless seed snaps only", func(t *testing.T) {
 		asserter := helper.Asserter{T: t}
 
+		// imageOpts as parsed by parseSnapsAndChannels from the seed
+		// entries "hello", "lxd=5.21/stable", "core24", "snapd", "bare"
 		imageOpts := &image.Options{
-			// the snaps germinated from the seed files; "lxd" carries an
-			// explicit channel from the seed syntax
 			Snaps:        []string{"hello", "lxd", "core24", "snapd", "bare"},
 			SnapChannels: map[string]string{"lxd": "5.21/stable"},
 		}
-		seedSnaps := []string{"hello", "lxd", "core24", "snapd", "bare"}
 
-		err := applyDefaultSnapChannel(imageOpts, seedSnaps, "noble")
+		err := applyDefaultSnapChannel(imageOpts, "noble")
 		asserter.AssertErrNil(err, true)
 
 		asserter.AssertEqual("stable/ubuntu-24.04", imageOpts.SnapChannels["hello"])
@@ -1268,7 +1267,42 @@ func TestApplyDefaultSnapChannel(t *testing.T) {
 		}
 
 		// no snaps must have been added or removed
-		asserter.AssertEqual(len(seedSnaps), len(imageOpts.Snaps))
+		asserter.AssertEqual(5, len(imageOpts.Snaps))
+	})
+
+	t.Run("respects channels encoded in the seed entries", func(t *testing.T) {
+		asserter := helper.Asserter{T: t}
+
+		// seed entries can encode a channel in the "name=channel" form,
+		// e.g. "snap-store=2/stable/ubuntu-26.04"; parse them the same
+		// way prepareClassicImage does before applying the default
+		seedSnaps := []string{
+			"snap-store=2/stable/ubuntu-26.04",
+			"hello",
+			"core24=24/stable",
+		}
+		imageOpts := &image.Options{}
+		var err error
+		imageOpts.Snaps, imageOpts.SnapChannels, err = parseSnapsAndChannels(seedSnaps)
+		asserter.AssertErrNil(err, true)
+
+		err = applyDefaultSnapChannel(imageOpts, "noble")
+		asserter.AssertErrNil(err, true)
+
+		asserter.AssertEqual("2/stable/ubuntu-26.04", imageOpts.SnapChannels["snap-store"])
+		asserter.AssertEqual("24/stable", imageOpts.SnapChannels["core24"])
+		asserter.AssertEqual("stable/ubuntu-24.04", imageOpts.SnapChannels["hello"])
+
+		// no bogus entries keyed on the raw "name=channel" seed entries
+		for _, raw := range seedSnaps {
+			if !strings.Contains(raw, "=") {
+				continue
+			}
+			if _, ok := imageOpts.SnapChannels[raw]; ok {
+				t.Errorf("unexpected channel entry for raw seed entry %q: %q",
+					raw, imageOpts.SnapChannels[raw])
+			}
+		}
 	})
 
 	t.Run("creates the channel map if needed", func(t *testing.T) {
@@ -1277,7 +1311,7 @@ func TestApplyDefaultSnapChannel(t *testing.T) {
 		imageOpts := &image.Options{
 			Snaps: []string{"hello"},
 		}
-		err := applyDefaultSnapChannel(imageOpts, []string{"hello"}, "24.04")
+		err := applyDefaultSnapChannel(imageOpts, "24.04")
 		asserter.AssertErrNil(err, true)
 		asserter.AssertEqual("stable/ubuntu-24.04", imageOpts.SnapChannels["hello"])
 	})
@@ -1289,7 +1323,7 @@ func TestApplyDefaultSnapChannel(t *testing.T) {
 			Snaps:        []string{"hello"},
 			SnapChannels: map[string]string{},
 		}
-		err := applyDefaultSnapChannel(imageOpts, []string{"hello"}, "")
+		err := applyDefaultSnapChannel(imageOpts, "")
 		asserter.AssertErrNil(err, true)
 		if len(imageOpts.SnapChannels) != 0 {
 			t.Errorf("expected no channel to be set without a series, got %v",
