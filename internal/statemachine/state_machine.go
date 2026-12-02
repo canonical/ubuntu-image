@@ -139,7 +139,14 @@ type StateMachine struct {
 	MainVolumeName string
 
 	Packages []string
-	Snaps    []string
+	// SnapsFromSeed holds the raw snap entries germinated from the seed
+	// files ("name" or "name=channel"), and is only ever populated for
+	// classic images built from seeds. Snaps from the model assertion or
+	// the extra-snaps customization never pass through here.
+	//
+	// The JSON name is kept as "Snaps" so that workdir metadata written
+	// for --resume by older versions of ubuntu-image can still be read.
+	SnapsFromSeed []string `json:"Snaps"`
 }
 
 // SetCommonOpts stores the common options for all image types in the struct
@@ -478,7 +485,7 @@ func (stateMachine *StateMachine) loadState(partialStateMachine *StateMachine) e
 	stateMachine.MainVolumeName = partialStateMachine.MainVolumeName
 
 	stateMachine.Packages = partialStateMachine.Packages
-	stateMachine.Snaps = partialStateMachine.Snaps
+	stateMachine.SnapsFromSeed = partialStateMachine.SnapsFromSeed
 
 	if stateMachine.GadgetInfo != nil {
 		// Due to https://github.com/golang/go/issues/10415 we need to set back the volume
