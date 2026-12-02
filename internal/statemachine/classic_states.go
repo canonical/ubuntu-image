@@ -626,7 +626,7 @@ func (stateMachine *StateMachine) germinate() error {
 		return err
 	}
 
-	classicStateMachine.Snaps = addUniqueSnaps(classicStateMachine.Snaps, snapsFromSeed)
+	classicStateMachine.SnapsFromSeed = addUniqueSnaps(classicStateMachine.SnapsFromSeed, snapsFromSeed)
 
 	return nil
 }
@@ -827,7 +827,7 @@ func (stateMachine *StateMachine) prepareClassicImage() error {
 	imageOpts := &image.Options{}
 	var err error
 
-	imageOpts.Snaps, imageOpts.SnapChannels, err = parseSnapsAndChannels(classicStateMachine.Snaps)
+	imageOpts.Snaps, imageOpts.SnapChannels, err = parseSnapsAndChannels(classicStateMachine.SnapsFromSeed)
 	if err != nil {
 		return err
 	}

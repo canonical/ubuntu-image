@@ -2137,7 +2137,7 @@ func TestPrepareClassicImage(t *testing.T) {
 	var stateMachine ClassicStateMachine
 	stateMachine.commonFlags, stateMachine.stateMachineFlags = helper.InitCommonOpts()
 	stateMachine.parent = &stateMachine
-	stateMachine.Snaps = []string{"core20"}
+	stateMachine.SnapsFromSeed = []string{"core20"}
 	stateMachine.commonFlags.Channel = "stable"
 	stateMachine.ImageDef = imagedefinition.ImageDefinition{
 		Architecture: arch.GetHostArch(),
@@ -2215,7 +2215,7 @@ func TestClassicSnapRevisions(t *testing.T) {
 	var stateMachine ClassicStateMachine
 	stateMachine.commonFlags, stateMachine.stateMachineFlags = helper.InitCommonOpts()
 	stateMachine.parent = &stateMachine
-	stateMachine.Snaps = []string{"lxd"}
+	stateMachine.SnapsFromSeed = []string{"lxd"}
 	stateMachine.commonFlags.Channel = "stable"
 	stateMachine.ImageDef = imagedefinition.ImageDefinition{
 		Architecture: arch.GetHostArch(),
@@ -2299,18 +2299,18 @@ func TestFailedPrepareClassicImage(t *testing.T) {
 
 	// include an invalid snap snap name to trigger a failure in
 	// parseSnapsAndChannels
-	stateMachine.Snaps = []string{"lxd=test=invalid=name"}
+	stateMachine.SnapsFromSeed = []string{"lxd=test=invalid=name"}
 	err = stateMachine.prepareClassicImage()
 	asserter.AssertErrContains(err, "Invalid syntax")
 
 	// try to include a nonexistent snap to trigger a failure
 	// in snapStore.SnapInfo
-	stateMachine.Snaps = []string{"test-this-snap-name-should-never-exist"}
+	stateMachine.SnapsFromSeed = []string{"test-this-snap-name-should-never-exist"}
 	err = stateMachine.prepareClassicImage()
 	asserter.AssertErrContains(err, "Error getting info for snap")
 
 	// mock image.Prepare
-	stateMachine.Snaps = []string{"hello", "core"}
+	stateMachine.SnapsFromSeed = []string{"hello", "core"}
 	imagePrepare = mockImagePrepare
 	t.Cleanup(func() {
 		imagePrepare = image.Prepare
@@ -3819,7 +3819,7 @@ func TestGerminate(t *testing.T) {
 			// spot check some packages that should remain seeded for a long time
 			testHelperCheckGerminatedPackages(t, tc.expectedPackages, stateMachine.Packages)
 			// spot check some snaps that should remain seeded for a long time
-			testHelperCheckGerminatedSnaps(t, tc.expectedSnaps, stateMachine.Snaps)
+			testHelperCheckGerminatedSnaps(t, tc.expectedSnaps, stateMachine.SnapsFromSeed)
 		})
 	}
 }
@@ -5155,7 +5155,7 @@ func TestPreseedResetChroot(t *testing.T) {
 	var stateMachine ClassicStateMachine
 	stateMachine.commonFlags, stateMachine.stateMachineFlags = helper.InitCommonOpts()
 	stateMachine.parent = &stateMachine
-	stateMachine.Snaps = []string{"lxd"}
+	stateMachine.SnapsFromSeed = []string{"lxd"}
 	stateMachine.commonFlags.Channel = "stable"
 	stateMachine.ImageDef = imagedefinition.ImageDefinition{
 		Architecture: arch.GetHostArch(),
@@ -5434,7 +5434,7 @@ func TestPreseedClassicImage(t *testing.T) {
 	var stateMachine ClassicStateMachine
 	stateMachine.commonFlags, stateMachine.stateMachineFlags = helper.InitCommonOpts()
 	stateMachine.parent = &stateMachine
-	stateMachine.Snaps = []string{"lxd"}
+	stateMachine.SnapsFromSeed = []string{"lxd"}
 	stateMachine.commonFlags.Channel = "stable"
 	stateMachine.ImageDef = imagedefinition.ImageDefinition{
 		Architecture: arch.GetHostArch(),
@@ -5654,7 +5654,7 @@ func TestClassicStateMachine_cleanRootfs_real_rootfs(t *testing.T) {
 	var stateMachine ClassicStateMachine
 	stateMachine.commonFlags, stateMachine.stateMachineFlags = helper.InitCommonOpts()
 	stateMachine.parent = &stateMachine
-	stateMachine.Snaps = []string{"lxd"}
+	stateMachine.SnapsFromSeed = []string{"lxd"}
 	stateMachine.commonFlags.Channel = "stable"
 	stateMachine.commonFlags.Debug = true
 	stateMachine.ImageDef = imagedefinition.ImageDefinition{
