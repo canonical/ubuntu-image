@@ -5155,7 +5155,9 @@ func TestPreseedResetChroot(t *testing.T) {
 	var stateMachine ClassicStateMachine
 	stateMachine.commonFlags, stateMachine.stateMachineFlags = helper.InitCommonOpts()
 	stateMachine.parent = &stateMachine
-	stateMachine.Snaps = []string{"lxd"}
+	// use a channel for lxd whose revision does not require a snapd
+	// newer than the one available in the series' release pocket
+	stateMachine.Snaps = []string{"lxd=5.21/stable"}
 	stateMachine.commonFlags.Channel = "stable"
 	stateMachine.ImageDef = imagedefinition.ImageDefinition{
 		Architecture: arch.GetHostArch(),
@@ -5434,7 +5436,9 @@ func TestPreseedClassicImage(t *testing.T) {
 	var stateMachine ClassicStateMachine
 	stateMachine.commonFlags, stateMachine.stateMachineFlags = helper.InitCommonOpts()
 	stateMachine.parent = &stateMachine
-	stateMachine.Snaps = []string{"lxd"}
+	// use a channel for lxd whose revision does not require a snapd
+	// newer than the one available in the series' release pocket
+	stateMachine.Snaps = []string{"lxd=5.21/stable"}
 	stateMachine.commonFlags.Channel = "stable"
 	stateMachine.ImageDef = imagedefinition.ImageDefinition{
 		Architecture: arch.GetHostArch(),
