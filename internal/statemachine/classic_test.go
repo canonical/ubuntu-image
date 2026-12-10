@@ -4386,7 +4386,7 @@ func TestCreateChroot(t *testing.T) {
 	// check if components and pocket correctly setup in /etc/apt/sources.list.d/ubuntu.sources
 	aptDeb822SourcesListBytes, err := os.ReadFile(filepath.Join(stateMachine.tempDirs.chroot, "etc", "apt", "sources.list.d", "ubuntu.sources"))
 	asserter.AssertErrNil(err, true)
-	wantAptDeb822SourcesList := `## Ubuntu distribution repository
+	wantAptDeb822SourcesList := fmt.Sprintf(`## Ubuntu distribution repository
 ##
 ## The following settings can be adjusted to configure which packages to use from Ubuntu.
 ## Mirror your choices (except for URIs and Suites) in the security section below to
@@ -4416,7 +4416,7 @@ func TestCreateChroot(t *testing.T) {
 ## See the sources.list(5) manual page for further settings.
 Types: deb
 URIs: http://archive.ubuntu.com/ubuntu/
-Suites: resolute resolute-updates resolute-proposed
+Suites: %[1]s %[1]s-updates %[1]s-proposed
 Components: main restricted
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 
@@ -4424,11 +4424,11 @@ Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 ## this should mirror your choices in the previous section.
 Types: deb
 URIs: http://security.ubuntu.com/ubuntu/
-Suites: resolute-security
+Suites: %[1]s-security
 Components: main restricted
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 
-`
+`, getHostSuite())
 	asserter.AssertEqual(wantAptDeb822SourcesList, string(aptDeb822SourcesListBytes))
 }
 
