@@ -52,13 +52,13 @@ func (stateMachine *StateMachine) buildGadgetTree() error {
 		makeCmd.Args = append(makeCmd.Args, classicStateMachine.ImageDef.Gadget.GadgetTarget)
 	}
 
+	// add the current ENV to the command
+	makeCmd.Env = append(makeCmd.Env, os.Environ()...)
 	// add ARCH and SERIES environment variables for making the gadget tree
 	makeCmd.Env = append(makeCmd.Env, []string{
 		fmt.Sprintf("ARCH=%s", classicStateMachine.ImageDef.Architecture),
 		fmt.Sprintf("SERIES=%s", classicStateMachine.ImageDef.Series),
 	}...)
-	// add the current ENV to the command
-	makeCmd.Env = append(makeCmd.Env, os.Environ()...)
 	makeCmd.Dir = gadgetDir
 
 	makeOutput := helper.SetCommandOutput(makeCmd, classicStateMachine.commonFlags.Debug)

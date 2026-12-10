@@ -571,6 +571,8 @@ func Test_DivertExecWithFake_fail(t *testing.T) {
 	err = os.WriteFile(testFilePath, []byte("test"), 0600)
 	asserter.AssertErrNil(err, true)
 
+	chrootPath := exec.Command("chroot").Path
+
 	runCmd = func(cmd *exec.Cmd, debug bool) error {
 		return fmt.Errorf("Fail to run command %s", cmd.String())
 	}
@@ -579,7 +581,7 @@ func Test_DivertExecWithFake_fail(t *testing.T) {
 	})
 	divert, _ := DivertExecWithFake(workDir, testFile, "replaced", true)
 	err = divert()
-	asserter.AssertErrContains(err, fmt.Sprintf("Fail to run command /usr/sbin/chroot %s dpkg-divert --local", workDir))
+	asserter.AssertErrContains(err, fmt.Sprintf("Fail to run command %s %s dpkg-divert --local", chrootPath, workDir))
 	runCmd = RunCmd
 
 	// Mock the DpkgDivert (as we cannot execute dpkg-divert)
@@ -626,7 +628,7 @@ func Test_DivertExecWithFake_fail(t *testing.T) {
 	})
 	_, undivert = DivertExecWithFake(workDir, testFile, "replaced", true)
 	err = undivert(nil)
-	asserter.AssertErrContains(err, fmt.Sprintf("Fail to run command /usr/sbin/chroot %s dpkg-divert --remove", workDir))
+	asserter.AssertErrContains(err, fmt.Sprintf("Fail to run command %s %s dpkg-divert --remove", chrootPath, workDir))
 	runCmd = RunCmd
 }
 
