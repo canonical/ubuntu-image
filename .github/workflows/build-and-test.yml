@@ -39,6 +39,11 @@ jobs:
           sudo apt install -y snapd germinate e2fsprogs mtools debootstrap eatmydata fdisk gdisk qemu-system-arm qemu-user-binfmt
           sudo apt install -y --no-install-recommends ubuntu-dev-tools
 
+      - name: install mkfs configurations
+        run: |
+          sudo mkdir -p /etc/ubuntu-image/mkfs
+          sudo cp -r mkfs/confs/. /etc/ubuntu-image/mkfs/
+
       - name: short tests
         if: ${{ matrix.test-scenario == 'short' }}
         run: sudo env "PATH=$PATH" GOTOOLCHAIN=local go test -timeout 0 -v -test.short -coverprofile=.coverage/coverage-short.out -coverpkg $(go list ./... 2> /dev/null | paste -sd,) -covermode=atomic ./...
