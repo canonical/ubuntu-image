@@ -5468,6 +5468,9 @@ func TestPreseedClassicImage(t *testing.T) {
 				{
 					SnapName: "core22",
 				},
+				{
+					SnapName: "core24",
+				},
 			},
 		},
 	}
