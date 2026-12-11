@@ -29,6 +29,7 @@ require (
 	github.com/elliotwutingfeng/asciiset v0.0.0-20240214025120-24af97c84155 // indirect
 	github.com/godbus/dbus/v5 v5.1.0 // indirect
 	github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8 // indirect
+	github.com/gorilla/mux v1.8.0 // indirect
 	github.com/klauspost/compress v1.17.9 // indirect
 	github.com/mailru/easyjson v0.7.7 // indirect
 	github.com/mattn/go-runewidth v0.0.15 // indirect
@@ -45,8 +46,8 @@ require (
 )
 
 require (
-	github.com/snapcore/secboot v0.0.0-20260814094831-dd95d855ad64 // indirect
-	github.com/snapcore/snapd v0.0.0-20260911121130-33f12754e3af
+	github.com/snapcore/secboot v0.0.0-20261125085222-2ef3cb475d9b // indirect
+	github.com/snapcore/snapd v0.0.0-20261210104827-69bc43254635
 	github.com/xanzy/ssh-agent v0.3.3 // indirect
 	github.com/xeipuuv/gojsonpointer v0.0.0-20190905194746-02993c407bfb // indirect
 	github.com/xeipuuv/gojsonreference v0.0.0-20180127040603-bd5ef7bd5415 // indirect
