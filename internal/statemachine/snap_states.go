@@ -1,6 +1,7 @@
 package statemachine
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/snapcore/snapd/asserts"
+	"github.com/snapcore/snapd/asserts/snapasserts"
 	"github.com/snapcore/snapd/image"
 	"github.com/snapcore/snapd/interfaces/builtin"
 	"github.com/snapcore/snapd/seed/seedwriter"
@@ -15,6 +17,34 @@ import (
 )
 
 var prepareImageState = stateFunc{"prepare_image", (*StateMachine).prepareImage}
+
+// validationSetComponentsHint returns a hint to add to the error from
+// image.Prepare when it failed because seeded components are missing or at
+// the wrong revision for the model's validation-sets, and an empty string
+// otherwise. Such failures cannot be resolved by ubuntu-image itself, as it
+// does not select component revisions from validation-sets. Components of
+// snaps that are missing altogether are ignored, as the snap is the problem.
+func validationSetComponentsHint(err error) string {
+	var vsErr *snapasserts.ValidationSetsValidationError
+	if !errors.As(err, &vsErr) {
+		return ""
+	}
+	for snapName, compErr := range vsErr.ComponentErrors {
+		if _, missing := vsErr.MissingSnaps[snapName]; missing || compErr == nil {
+			continue
+		}
+		if len(compErr.MissingComponents) > 0 || len(compErr.WrongRevisionComponents) > 0 {
+			return "\nnote: component revisions are not selected from validation-sets; " +
+				"the component revisions used are those the store pairs with the " +
+				"selected snap revision, and only components required by the model " +
+				"or requested with --comp are included. Ensure the required " +
+				"components are listed in the model or requested with --comp, and " +
+				"that the snap revision required by the validation-set is paired " +
+				"with the required component revisions in the store."
+		}
+	}
+	return ""
+}
 
 // Prepare the image
 func (stateMachine *StateMachine) prepareImage() error {
@@ -61,7 +91,7 @@ func (stateMachine *StateMachine) prepareImage() error {
 	}
 
 	if err := imagePrepare(imageOpts); err != nil {
-		return fmt.Errorf("Error preparing image: %s", err.Error())
+		return fmt.Errorf("Error preparing image: %w%s", err, validationSetComponentsHint(err))
 	}
 
 	snapStateMachine.YamlFilePath = filepath.Join(stateMachine.tempDirs.unpack, "gadget", gadgetYamlPathInTree)
