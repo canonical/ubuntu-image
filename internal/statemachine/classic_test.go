@@ -2303,6 +2303,17 @@ func TestFailedPrepareClassicImage(t *testing.T) {
 	err = stateMachine.prepareClassicImage()
 	asserter.AssertErrContains(err, "Invalid syntax")
 
+	// use a series that cannot be resolved to a release version, with no
+	// default channel requested, to trigger a failure in
+	// applyDefaultSnapChannel
+	stateMachine.SnapsFromSeed = []string{"hello"}
+	stateMachine.ImageDef.Series = "not-a-series"
+	execCommand = fakeUbuntuDistroInfo("", true)
+	err = stateMachine.prepareClassicImage()
+	asserter.AssertErrContains(err, `ubuntu-distro-info failed for series "not-a-series"`)
+	execCommand = exec.Command
+	stateMachine.ImageDef.Series = ""
+
 	// try to include a nonexistent snap to trigger a failure
 	// in snapStore.SnapInfo
 	stateMachine.SnapsFromSeed = []string{"test-this-snap-name-should-never-exist"}

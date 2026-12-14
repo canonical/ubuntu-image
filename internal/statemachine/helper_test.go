@@ -1330,4 +1330,22 @@ func TestApplyDefaultSnapChannel(t *testing.T) {
 				imageOpts.SnapChannels)
 		}
 	})
+
+	t.Run("fails when the series cannot be resolved", func(t *testing.T) {
+		asserter := helper.Asserter{T: t}
+
+		// make the ubuntu-distro-info callout fail for this subtest only
+		execCommand = fakeUbuntuDistroInfo("", true)
+		t.Cleanup(func() { execCommand = fakeUbuntuDistroInfo("24.04 LTS", false) })
+
+		imageOpts := &image.Options{
+			Snaps: []string{"hello"},
+		}
+		err := applyDefaultSnapChannel(imageOpts, "not-a-series")
+		asserter.AssertErrContains(err, `ubuntu-distro-info failed for series "not-a-series"`)
+		if _, ok := imageOpts.SnapChannels["hello"]; ok {
+			t.Errorf("expected no channel to be set on failure, got %q",
+				imageOpts.SnapChannels["hello"])
+		}
+	})
 }
