@@ -50,7 +50,11 @@ backends:
     type: openstack
     key: '$(HOST: echo "$OS_CREDENTIALS_AMD64_PS7")'
     plan: shared.medium
-    halt-timeout: 2h
+    # each task builds a foreign-architecture image under emulation and
+    # takes up to ~1h40m, and both run back to back on a single worker:
+    # give the instance enough time before it is considered stale and
+    # halted
+    halt-timeout: 4h
     wait-timeout: 10m
     proxy: ingress-haproxy.ps7.canonical.com
     cidr-port-rel: [10.151.96.0/21:5000]
