@@ -77,10 +77,6 @@ backends:
     volume-auto-delete: true
     environment: *openstack-env
     systems:
-      - ubuntu-20.04-arm-64:
-          image: snapd-spread/ubuntu-20.04-arm-64
-          workers: 1
-          storage: 50G
       - ubuntu-22.04-arm-64:
           image: snapd-spread/ubuntu-22.04-arm-64
           workers: 1
