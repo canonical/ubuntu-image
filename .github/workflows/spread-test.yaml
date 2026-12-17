@@ -169,7 +169,7 @@ jobs:
             echo "::add-matcher::.github/spread-problem-matcher.json"
 
             BACKEND=openstack
-            SERIES=${{ matrix.series }}
+            export SERIES=${{ matrix.series }}
 
             if [[ "${{ matrix.systems }}" =~ -arm- ]]; then
               BACKEND=openstack-arm

@@ -12,9 +12,36 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
-      - id: govulncheck
-        uses: golang/govulncheck-action@b625fbe08f3bccbe446d94fbf87fcc875a4f50ee # v1.0.4
+      - uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
-           go-version-input: 1.25
-           check-latest: true
-           go-package: ./...
+          go-version: '1.26'
+          check-latest: true
+
+      - name: Run govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          # govulncheck exits 3 when it finds called vulnerabilities. The
+          # filtering below decides which of those fail the job.
+          govulncheck -json ./... > govulncheck.json
+          status=$?
+          if [ "$status" -ne 0 ] && [ "$status" -ne 3 ]; then
+            echo "govulncheck failed with exit code $status"
+            exit 1
+          fi
+          called=$(jq -r 'select(.finding and .finding.trace[0].function != null) | .finding.osv' govulncheck.json | sort -u)
+          # Findings with no fixed version available in the vulnerability DB
+          # for the module they are reported against:
+          #  - snapd's Go module has no tagged versions, so the database
+          #    cannot express that the pinned commit contains the fixes;
+          #  - golang.org/x/crypto/openpgp is a frozen, unmaintained module
+          #    that snapd imports.
+          # Everything else fails the job, including new findings.
+          allowlist="GO-2024-2468 GO-2024-2906 GO-2024-3007 GO-2024-3008 GO-2024-3009 GO-2026-5932"
+          failed=0
+          for id in $called; do
+            case " $allowlist " in
+              *" $id "*) echo "ignored $id: no fix available in the vulnerability database" ;;
+              *) echo "vulnerable: $id"; failed=1 ;;
+            esac
+          done
+          exit $failed

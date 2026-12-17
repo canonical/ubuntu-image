@@ -580,6 +580,7 @@ func TestFailedManualAddGroup(t *testing.T) {
 // Test_manualAddUser tests the manualAddUser function
 func Test_manualAddUser(t *testing.T) {
 	asserter := helper.Asserter{T: t}
+	chrootPath := exec.Command("chroot").Path
 
 	type expectedCmd struct {
 		cmd   string
@@ -602,10 +603,10 @@ func Test_manualAddUser(t *testing.T) {
 			},
 			expectedCmds: []expectedCmd{
 				{
-					cmd: "/usr/sbin/chroot fakedir useradd testuser --uid 123",
+					cmd: chrootPath + " fakedir useradd testuser --uid 123",
 				},
 				{
-					cmd: "/usr/sbin/chroot fakedir passwd --expire testuser",
+					cmd: chrootPath + " fakedir passwd --expire testuser",
 				},
 			},
 		},
@@ -635,36 +636,36 @@ func Test_manualAddUser(t *testing.T) {
 			},
 			expectedCmds: []expectedCmd{
 				{
-					cmd: "/usr/sbin/chroot fakedir useradd testuser1 --uid 123",
+					cmd: chrootPath + " fakedir useradd testuser1 --uid 123",
 				},
 				{
-					cmd: "/usr/sbin/chroot fakedir passwd --expire testuser1",
+					cmd: chrootPath + " fakedir passwd --expire testuser1",
 				},
 				{
-					cmd: "/usr/sbin/chroot fakedir useradd testuser2 --uid 456",
+					cmd: chrootPath + " fakedir useradd testuser2 --uid 456",
 				},
 				{
-					cmd: "/usr/sbin/chroot fakedir passwd --expire testuser2",
+					cmd: chrootPath + " fakedir passwd --expire testuser2",
 				},
 				{
-					cmd: "/usr/sbin/chroot fakedir useradd testuser3 --uid 789",
+					cmd: chrootPath + " fakedir useradd testuser3 --uid 789",
 				},
 				{
-					cmd:   "/usr/sbin/chroot fakedir chpasswd",
+					cmd:   chrootPath + " fakedir chpasswd",
 					stdin: "testuser3:test",
 				},
 				{
-					cmd: "/usr/sbin/chroot fakedir passwd --expire testuser3",
+					cmd: chrootPath + " fakedir passwd --expire testuser3",
 				},
 				{
-					cmd: "/usr/sbin/chroot fakedir useradd testuser4 --uid 0123",
+					cmd: chrootPath + " fakedir useradd testuser4 --uid 0123",
 				},
 				{
-					cmd:   "/usr/sbin/chroot fakedir chpasswd -e",
+					cmd:   chrootPath + " fakedir chpasswd -e",
 					stdin: "testuser4:hash_value",
 				},
 				{
-					cmd: "/usr/sbin/chroot fakedir passwd --expire testuser4",
+					cmd: chrootPath + " fakedir passwd --expire testuser4",
 				},
 			},
 		},
@@ -904,7 +905,7 @@ func TestFailedGetPreseededSnaps(t *testing.T) {
 	// free of large .snap files
 	//nolint:gosec,G204
 	snapPrepareImage := *exec.Command("snap", "prepare-image", "--arch=amd64",
-		"--classic", "--snap=core20", "--snap=core22", "--snap=core24", "--snap=snapd", "--snap=lxd",
+		"--classic", "--snap=core20", "--snap=core22", "--snap=core24", "--snap=snapd", "--snap=lxd=5.21/stable",
 		filepath.Join("testdata", "modelAssertionClassic"),
 		stateMachine.tempDirs.rootfs)
 	err = snapPrepareImage.Run()

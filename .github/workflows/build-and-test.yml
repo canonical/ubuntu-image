@@ -26,7 +26,7 @@ jobs:
 
       - uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
-          go-version: '1.25'
+          go-version: '1.26'
 
       - name: build go binary
         run: go build -tags snapdusergo ./...
@@ -36,8 +36,13 @@ jobs:
 
       - name: install-test-dependencies
         run: |
-          sudo apt install -y snapd germinate e2fsprogs mtools debootstrap eatmydata fdisk gdisk qemu-system-aarch64 qemu-user-static
+          sudo apt install -y snapd germinate e2fsprogs mtools debootstrap eatmydata fdisk gdisk qemu-system-arm qemu-user-binfmt
           sudo apt install -y --no-install-recommends ubuntu-dev-tools
+
+      - name: install mkfs configurations
+        run: |
+          sudo mkdir -p /etc/ubuntu-image/mkfs
+          sudo cp -r mkfs/confs/. /etc/ubuntu-image/mkfs/
 
       - name: short tests
         if: ${{ matrix.test-scenario == 'short' }}
