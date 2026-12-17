@@ -33,6 +33,22 @@ func validationSetComponentsHint(err error) string {
 		if _, missing := vsErr.MissingSnaps[snapName]; missing || compErr == nil {
 			continue
 		}
+
+		// A validation-set marking snap-a invalid while requiring comp-1
+		// produces both InvalidSnaps["snap-a"] and ComponentErrors["snap-a"]
+		// with MissingComponents. Actual problem is the snap must be removed.
+		if _, invalid := vsErr.InvalidSnaps[snapName]; invalid {
+			continue
+		}
+
+		// A validation-set requiring snap-a at revision 5 (installed: 1)
+		// with comp-1 at revision 2 produces both WrongRevisionSnaps["snap-a"]
+		// and ComponentErrors["snap-a"]. The component error is a consequence of
+		// the wrong snap revision.
+		if _, wrongRev := vsErr.WrongRevisionSnaps[snapName]; wrongRev {
+			continue
+		}
+
 		if len(compErr.MissingComponents) > 0 || len(compErr.WrongRevisionComponents) > 0 {
 			return "\nnote: component revisions are not selected from validation-sets; " +
 				"the component revisions used are those the store pairs with the " +

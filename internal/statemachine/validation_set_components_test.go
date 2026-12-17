@@ -521,6 +521,65 @@ func TestValidationSetComponentsHint(t *testing.T) {
 			expectHint: false,
 		},
 		{
+			// the snap itself is invalid, so it must be removed. The
+			// component errors are a consequence of that.
+			name: "components of an invalid snap",
+			prepareErr: &snapasserts.ValidationSetsValidationError{
+				InvalidSnaps: map[string][]string{
+					"test-comps-snap": {"vs-brand/comps-set"},
+				},
+				ComponentErrors: map[string]*snapasserts.ValidationSetsComponentValidationError{
+					"test-comps-snap": {
+						MissingComponents: map[string]map[snap.Revision][]string{
+							"comp1": {snap.R(22): {"vs-brand/comps-set"}},
+						},
+					},
+				},
+			},
+			expectHint: false,
+		},
+		{
+			// the snap itself is at the wrong revision, so it must be
+			// refreshed. The component errors are a consequence of that.
+			name: "components of a snap at the wrong revision",
+			prepareErr: &snapasserts.ValidationSetsValidationError{
+				WrongRevisionSnaps: map[string]map[snap.Revision][]string{
+					"test-comps-snap": {snap.R(21): {"vs-brand/comps-set"}},
+				},
+				ComponentErrors: map[string]*snapasserts.ValidationSetsComponentValidationError{
+					"test-comps-snap": {
+						MissingComponents: map[string]map[snap.Revision][]string{
+							"comp1": {snap.R(22): {"vs-brand/comps-set"}},
+						},
+					},
+				},
+			},
+			expectHint: false,
+		},
+		{
+			// a component error for a snap with no snap-level error still
+			// gets the hint, even if another snap has a snap-level error
+			name: "component error alongside another snap's error",
+			prepareErr: &snapasserts.ValidationSetsValidationError{
+				MissingSnaps: map[string]map[snap.Revision][]string{
+					"other-snap": {snap.R(1): {"vs-brand/comps-set"}},
+				},
+				ComponentErrors: map[string]*snapasserts.ValidationSetsComponentValidationError{
+					"other-snap": {
+						MissingComponents: map[string]map[snap.Revision][]string{
+							"comp1": {snap.R(2): {"vs-brand/comps-set"}},
+						},
+					},
+					"test-comps-snap": {
+						WrongRevisionComponents: map[string]map[snap.Revision][]string{
+							"comp1": {snap.R(23): {"vs-brand/comps-set"}},
+						},
+					},
+				},
+			},
+			expectHint: true,
+		},
+		{
 			name: "snap only validation error",
 			prepareErr: &snapasserts.ValidationSetsValidationError{
 				WrongRevisionSnaps: map[string]map[snap.Revision][]string{
