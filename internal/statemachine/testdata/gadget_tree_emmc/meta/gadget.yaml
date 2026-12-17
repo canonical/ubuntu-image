@@ -32,3 +32,10 @@ volumes:
       - name: boot0
         content:
         - image: pc-boot.img
+volume-assignments:
+  - assignment-name: emmc-device
+    assignment:
+      pc:
+        device: /dev/disk/by-path/platform-11230000.mmc
+      my-emmc:
+        device: /dev/disk/by-path/platform-11230000.mmc
