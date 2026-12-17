@@ -102,7 +102,7 @@ func buildContainer(t *testing.T, path, snapType string, files map[string]string
 		if err := os.MkdirAll(filepath.Dir(fn), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(fn, []byte(content), 0o644); err != nil {
+		if err := os.WriteFile(fn, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -121,7 +121,7 @@ func signAndWrite(t *testing.T, db *assertstest.SigningDB, dir, fname string, ty
 	if err != nil {
 		t.Fatalf("cannot sign %s: %v", typ.Name, err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, fname), asserts.Encode(a), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, fname), asserts.Encode(a), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return a
@@ -164,7 +164,7 @@ func setupValidationSetComponentsStore(t *testing.T, snapRev, compRev int) *vsTe
 		"brand.account":     brandAcct,
 		"brand.account-key": brandAcctKey,
 	} {
-		if err := os.WriteFile(filepath.Join(assertsDir, fname), asserts.Encode(a), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(assertsDir, fname), asserts.Encode(a), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -327,7 +327,11 @@ components:
 	if err := sto.Start(); err != nil {
 		t.Fatalf("cannot start fake store: %v", err)
 	}
-	t.Cleanup(func() { _ = sto.Stop() })
+	t.Cleanup(func() {
+		if err := sto.Stop(); err != nil {
+			t.Errorf("cannot stop fake store: %v", err)
+		}
+	})
 	t.Setenv("UBUNTU_STORE_URL", sto.URL())
 
 	return &vsTestStore{modelPath: modelPath}
@@ -428,7 +432,9 @@ func TestValidationSetComponentsWrongRevision(t *testing.T) {
 
 	stateMachine, err := runPrepareImage(t, sto.modelPath, "enforce")
 	if err == nil {
-		_ = stateMachine.Teardown()
+		if teardownErr := stateMachine.Teardown(); teardownErr != nil {
+			t.Fatalf("cannot tear down the state machine: %v", teardownErr)
+		}
 		t.Fatal("expected building the image to fail, but it succeeded")
 	}
 	// the component must be reported at the wrong revision, rather than
