@@ -626,7 +626,7 @@ func (stateMachine *StateMachine) germinate() error {
 		return err
 	}
 
-	classicStateMachine.Snaps = addUniqueSnaps(classicStateMachine.Snaps, snapsFromSeed)
+	classicStateMachine.SnapsFromSeed = addUniqueSnaps(classicStateMachine.SnapsFromSeed, snapsFromSeed)
 
 	return nil
 }
@@ -827,12 +827,29 @@ func (stateMachine *StateMachine) prepareClassicImage() error {
 	imageOpts := &image.Options{}
 	var err error
 
-	imageOpts.Snaps, imageOpts.SnapChannels, err = parseSnapsAndChannels(classicStateMachine.Snaps)
+	imageOpts.Snaps, imageOpts.SnapChannels, err = parseSnapsAndChannels(classicStateMachine.SnapsFromSeed)
 	if err != nil {
 		return err
 	}
 	if stateMachine.commonFlags.Channel != "" {
 		imageOpts.Channel = stateMachine.commonFlags.Channel
+	}
+
+	// Match the behaviour of livecd-rootfs for snaps germinated from the
+	// Ubuntu seeds: when no default channel was requested, default them
+	// to the stable risk level of the branch for the Ubuntu version being
+	// built (e.g. stable/ubuntu-24.04) instead of letting them fall back
+	// to snapd's plain "latest/stable" default.
+	//
+	// At this point imageOpts.Snaps holds nothing but the names parsed
+	// from the seed entries; the preseeded snaps of a rootfs tarball,
+	// implicitly added bases, the extra-snaps customization and the model
+	// assertion are all considered below and keep their defaults.
+	if stateMachine.commonFlags.Channel == "" {
+		err = applyDefaultSnapChannel(imageOpts, classicStateMachine.ImageDef.Series)
+		if err != nil {
+			return err
+		}
 	}
 
 	// plug/slot sanitization needed by provider handling
